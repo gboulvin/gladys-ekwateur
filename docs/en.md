@@ -10,11 +10,17 @@ Consumption and prices from the supplier ekWateur
 
 ## Configuration
 
-Open the **Configuration** tab of the integration and fill in the requested fields. Each field is explained on the screen. Save: the integration connects and shows its status.
+Open the **Configuration** tab and fill in the e-mail and the password of your ekWateur customer account. The API address and the refresh interval (one hour minimum, six hours by default) rarely need changing. Use **Test the connection** to check the account: the integration only reads data, and the password stays in your Gladys.
 
 ## Usage
 
-The devices found by the integration show up in Gladys. You can add them to your dashboards and use them in your scenes.
+Each contract (electricity, gas) becomes a device with three values: consumption (kWh index), price per kWh and monthly subscription. Click **Add** in the discovery tab, then use them on dashboards and in scenes. The integration works for ekWateur customers in France only.
+
+## Scenes and dashboards
+
+- **Triggers**: _New reading_ (the consumption of a contract changed) and _Price changed_ (variables: energy, new and previous price).
+- **Action**: _Refresh ekWateur data_ reads the account now and returns the number of contracts and the electricity price.
+- **Widget**: _Energy summary_ shows the consumption and price of each contract, with a refresh button.
 
 ## Help
 

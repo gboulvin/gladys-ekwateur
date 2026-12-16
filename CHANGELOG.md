@@ -13,5 +13,16 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the ekWateur integration, created from the Gladys JavaScript template.
+- One device per ekWateur contract (electricity, gas): consumption index, price per kWh and monthly subscription, read from the customer account (cloud, France).
+- Scene triggers `new_reading` and `price_changed`, scene action `refresh_data`, dashboard widget `energy_summary`.
+- Configuration test button, and documentation and manifest texts in English, French, German and Spanish.
+
+### Removed
+
+- The demo devices and the Open-Meteo example of the template.
+
+### Changed
+
+- The SDK is already at its latest version (0.16.1): no upgrade needed.
 
 [Unreleased]: https://github.com/gboulvin/gladys-ekwateur/commits/main

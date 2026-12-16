@@ -4,176 +4,294 @@
   "name": "ekWateur",
   "description": {
     "en": "Consumption and prices from the supplier ekWateur",
-    "fr": "Intégration ekWateur pour Gladys Assistant.",
-    "de": "ekWateur-Integration für Gladys Assistant.",
-    "es": "Integración de ekWateur para Gladys Assistant."
+    "fr": "Consommation et prix de votre fournisseur d'énergie ekWateur",
+    "de": "Verbrauch und Preise Ihres Energieversorgers ekWateur",
+    "es": "Consumo y precios de su proveedor de energía ekWateur"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-ekwateur:1.0.0",
-  "gladys_version": ">=5.1.0",
+  "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-ekwateur/main/cover.png",
   "categories": ["energy"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
       },
-      "links": [
-        {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
-        }
-      ]
+      "description": {
+        "en": "Enter the e-mail and password of your ekWateur customer account: the integration reads your contracts, consumption and prices.",
+        "fr": "Saisissez l'e-mail et le mot de passe de votre espace client ekWateur : l'intégration lit vos contrats, votre consommation et vos prix.",
+        "de": "Geben Sie E-Mail und Passwort Ihres ekWateur-Kundenkontos ein: die Integration liest Verträge, Verbrauch und Preise.",
+        "es": "Introduzca el correo y la contraseña de su área de cliente ekWateur: la integración lee sus contratos, consumo y precios."
+      }
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "email",
+      "type": "text",
+      "label": {
+        "en": "E-mail",
+        "fr": "E-mail",
+        "de": "E-Mail",
+        "es": "Correo electrónico"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "E-mail of your ekWateur customer account.",
+        "fr": "E-mail de votre espace client ekWateur.",
+        "de": "E-Mail Ihres ekWateur-Kundenkontos.",
+        "es": "Correo de su área de cliente ekWateur."
+      },
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.fr",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.es"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "Password of your ekWateur customer account.",
+        "fr": "Mot de passe de votre espace client ekWateur.",
+        "de": "Passwort Ihres ekWateur-Kundenkontos.",
+        "es": "Contraseña de su área de cliente ekWateur."
+      },
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "api_url",
+      "type": "text",
+      "label": {
+        "en": "API address",
+        "fr": "Adresse de l'API",
+        "de": "API-Adresse",
+        "es": "Dirección de la API"
+      },
+      "description": {
+        "en": "Base address of the ekWateur customer API. Keep the default unless told otherwise.",
+        "fr": "Adresse de base de l'API client ekWateur. Gardez la valeur par défaut sauf indication contraire.",
+        "de": "Basisadresse der ekWateur-Kunden-API. Standardwert beibehalten.",
+        "es": "Dirección base de la API de cliente ekWateur. Mantenga el valor por defecto."
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "default": "https://api.ekwateur.fr"
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often the account is read, in seconds (one hour minimum; readings change about once a day).",
+        "fr": "Fréquence de lecture du compte, en secondes (une heure minimum ; les relevés changent environ une fois par jour).",
+        "de": "Wie oft das Konto gelesen wird, in Sekunden (mindestens eine Stunde).",
+        "es": "Frecuencia de lectura de la cuenta, en segundos (mínimo una hora)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 21600,
+      "min": 3600,
+      "max": 86400
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "new_reading",
+      "label": {
+        "en": "New reading",
+        "fr": "Nouveau relevé",
+        "de": "Neue Ablesung",
+        "es": "Nueva lectura"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The consumption of a contract changed.",
+        "fr": "La consommation d'un contrat a changé.",
+        "de": "Der Verbrauch eines Vertrags hat sich geändert.",
+        "es": "El consumo de un contrato cambió."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Contract",
+            "fr": "Contrat",
+            "de": "Vertrag",
+            "es": "Contrato"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "energy",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Energy",
+            "fr": "Énergie",
+            "de": "Energie",
+            "es": "Energía"
+          }
+        },
+        {
+          "key": "consumption_kwh",
+          "type": "number",
+          "label": {
+            "en": "Consumption (kWh)",
+            "fr": "Consommation (kWh)",
+            "de": "Verbrauch (kWh)",
+            "es": "Consumo (kWh)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "price_changed",
+      "label": {
+        "en": "Price changed",
+        "fr": "Prix modifié",
+        "de": "Preis geändert",
+        "es": "Precio modificado"
+      },
+      "description": {
+        "en": "The price per kWh of a contract changed.",
+        "fr": "Le prix du kWh d'un contrat a changé.",
+        "de": "Der kWh-Preis eines Vertrags hat sich geändert.",
+        "es": "El precio del kWh de un contrato cambió."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Contract",
+            "fr": "Contrat",
+            "de": "Vertrag",
+            "es": "Contrato"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "energy",
+          "type": "string",
+          "label": {
+            "en": "Energy",
+            "fr": "Énergie",
+            "de": "Energie",
+            "es": "Energía"
+          }
+        },
+        {
+          "key": "price_kwh",
+          "type": "number",
+          "label": {
+            "en": "New price (€/kWh)",
+            "fr": "Nouveau prix (€/kWh)",
+            "de": "Neuer Preis (€/kWh)",
+            "es": "Nuevo precio (€/kWh)"
+          }
+        },
+        {
+          "key": "previous_price_kwh",
+          "type": "number",
+          "label": {
+            "en": "Previous price (€/kWh)",
+            "fr": "Ancien prix (€/kWh)",
+            "de": "Alter Preis (€/kWh)",
+            "es": "Precio anterior (€/kWh)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_data",
+      "label": {
+        "en": "Refresh ekWateur data",
+        "fr": "Actualiser les données ekWateur",
+        "de": "ekWateur-Daten aktualisieren",
+        "es": "Actualizar datos de ekWateur"
       },
-      "timeout_seconds": 15,
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
+      "description": {
+        "en": "Read the account now: consumption and prices.",
+        "fr": "Lit le compte maintenant : consommation et prix.",
+        "de": "Liest das Konto jetzt: Verbrauch und Preise.",
+        "es": "Lee la cuenta ahora: consumo y precios."
+      },
+      "timeout_seconds": 30,
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "contracts",
+          "type": "number",
+          "label": {
+            "en": "Contracts found",
+            "fr": "Contrats trouvés",
+            "de": "Gefundene Verträge",
+            "es": "Contratos encontrados"
+          }
+        },
+        {
+          "key": "electricity_price_kwh",
+          "type": "number",
+          "label": {
+            "en": "Electricity price (€/kWh)",
+            "fr": "Prix de l'électricité (€/kWh)",
+            "de": "Strompreis (€/kWh)",
+            "es": "Precio de la electricidad (€/kWh)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "energy_summary",
+      "label": {
+        "en": "Energy summary",
+        "fr": "Synthèse énergie",
+        "de": "Energieübersicht",
+        "es": "Resumen de energía"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Consumption and price of each ekWateur contract, with a refresh button.",
+        "fr": "Consommation et prix de chaque contrat ekWateur, avec un bouton d'actualisation.",
+        "de": "Verbrauch und Preis jedes ekWateur-Vertrags mit Aktualisieren-Taste.",
+        "es": "Consumo y precio de cada contrato ekWateur, con botón de actualización."
+      },
+      "icon": "zap",
+      "action_timeout_seconds": 30
     }
-  ]
+  ],
+  "countries": ["FR"]
 }
