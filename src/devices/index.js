@@ -1,153 +1,185 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// Devices: one Gladys device per ekWateur contract (electricity, gas...).
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+// The platform id of a device is the contract id given by ekWateur, never a
+// label. Every feature carries `name`, `min`, `max`, `read_only` and
+// `has_feedback` (Gladys stores them NOT NULL).
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import {
+  createLogger,
+  DEVICE_FEATURE_CATEGORIES,
+  DEVICE_FEATURE_TYPES,
+  DEVICE_FEATURE_UNITS,
+  DEVICE_POLL_FREQUENCIES,
+} from '@gladysassistant/integration-sdk';
+import { fetchContracts } from '../ekwateur.js';
+import { hasCredentials } from '../config.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const logger = createLogger({ name: 'contracts' });
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
+export const DEVICE_TYPE = 'ekwateur-contract';
 
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
+// Scene trigger keys fired by this module (declared in the manifest).
+export const NEW_READING_TRIGGER = 'new_reading';
+export const PRICE_CHANGED_TRIGGER = 'price_changed';
+export const SCENE_TRIGGER_KEYS = [NEW_READING_TRIGGER, PRICE_CHANGED_TRIGGER];
+
+export const FEATURE = {
+  CONSUMPTION: 'consumption',
+  PRICE: 'price_kwh',
+  SUBSCRIPTION: 'subscription',
+};
+
+// Last contracts read from ekWateur, shared by the poller, the scene action
+// and the widget.
+let lastContracts = [];
+
+export function getLastContracts() {
+  return lastContracts;
 }
 
-/**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
- */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
+export function resetContracts() {
+  lastContracts = [];
 }
 
-// Gladys' poll ticks drift by a few milliseconds: a read due within the next
-// half-minute runs now, so a 300 s interval does not slip to 360 s.
-const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
-
-/**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
- */
-export function createPoller() {
-  const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
-      return false;
-    }
-    const now = Date.now();
-    const lastRead = lastReads.get(device.external_id);
-    if (
-      lastRead !== undefined &&
-      now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
-    ) {
-      return false;
-    }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
-    return true;
+export function buildDevice(gladys, contract) {
+  const ids = gladys.externalIds(DEVICE_TYPE, contract.id);
+  const label = contract.energy === 'gas' ? 'Gas' : 'Electricity';
+  return {
+    name: `ekWateur ${label} ${contract.id}`,
+    external_id: ids.device,
+    should_poll: true,
+    poll_frequency: DEVICE_POLL_FREQUENCIES.EVERY_MINUTES,
+    features: [
+      {
+        name: 'Consumption',
+        external_id: ids.feature(FEATURE.CONSUMPTION),
+        category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+        type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.INDEX,
+        unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+        min: 0,
+        max: 100_000_000,
+        read_only: true,
+        has_feedback: false,
+        keep_history: true,
+      },
+      {
+        name: 'Price per kWh',
+        external_id: ids.feature(FEATURE.PRICE),
+        category: DEVICE_FEATURE_CATEGORIES.CURRENCY,
+        type: DEVICE_FEATURE_TYPES.CURRENCY.DECIMAL,
+        unit: DEVICE_FEATURE_UNITS.EURO,
+        min: 0,
+        max: 100,
+        read_only: true,
+        has_feedback: false,
+        keep_history: true,
+      },
+      {
+        name: 'Monthly subscription',
+        external_id: ids.feature(FEATURE.SUBSCRIPTION),
+        category: DEVICE_FEATURE_CATEGORIES.CURRENCY,
+        type: DEVICE_FEATURE_TYPES.CURRENCY.DECIMAL,
+        unit: DEVICE_FEATURE_UNITS.EURO,
+        min: 0,
+        max: 10_000,
+        read_only: true,
+        has_feedback: false,
+        keep_history: true,
+      },
+    ],
   };
 }
 
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
+/** Discovery payload: read the account and build one device per contract. */
+export async function buildDiscoveredDevices(gladys, config) {
+  if (!hasCredentials(config)) {
+    return [];
+  }
+  lastContracts = await fetchContracts(config);
+  return lastContracts.map((contract) => buildDevice(gladys, contract));
 }
 
 /**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
+ * Read the account, publish the states of every contract, and fire the scene
+ * triggers for what changed since the previous read (nothing on the first
+ * read: it is a starting point, not an event).
+ * Resolves the contracts. Throws when ekWateur cannot be reached.
  */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
+export async function refreshContracts(gladys, config) {
+  if (!hasCredentials(config)) {
+    throw new Error('Set the ekWateur e-mail and password in the configuration.');
   }
-  await blueprint.identify(gladys, { config });
-  return true;
+  const previous = new Map(lastContracts.map((contract) => [contract.id, contract]));
+  const contracts = await fetchContracts(config);
+  lastContracts = contracts;
+
+  const states = [];
+  for (const contract of contracts) {
+    const ids = gladys.externalIds(DEVICE_TYPE, contract.id);
+    for (const [feature, value] of [
+      [FEATURE.CONSUMPTION, contract.consumption_kwh],
+      [FEATURE.PRICE, contract.price_kwh],
+      [FEATURE.SUBSCRIPTION, contract.subscription],
+    ]) {
+      if (value !== null) {
+        states.push({ device_feature_external_id: ids.feature(feature), state: value });
+      }
+    }
+  }
+  if (states.length > 0) {
+    await gladys.publishStates(states);
+  }
+
+  for (const contract of contracts) {
+    const before = previous.get(contract.id);
+    if (!before) {
+      continue;
+    }
+    const device = gladys.externalIds(DEVICE_TYPE, contract.id).device;
+    try {
+      if (
+        contract.consumption_kwh !== null &&
+        contract.consumption_kwh !== before.consumption_kwh
+      ) {
+        await gladys.publishSceneEvent(NEW_READING_TRIGGER, {
+          device,
+          energy: contract.energy,
+          consumption_kwh: contract.consumption_kwh,
+        });
+      }
+      if (contract.price_kwh !== null && contract.price_kwh !== before.price_kwh) {
+        await gladys.publishSceneEvent(PRICE_CHANGED_TRIGGER, {
+          device,
+          energy: contract.energy,
+          price_kwh: contract.price_kwh,
+          previous_price_kwh: before.price_kwh,
+        });
+      }
+    } catch (err) {
+      logger.error('Scene event publication failed', err);
+    }
+  }
+  return contracts;
 }
 
 /**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
+ * Create the `onPoll` dispatcher. Gladys polls at most once a minute; the
+ * refresh interval the user chose (`poll_frequency`, seconds) is applied here
+ * by skipping the polls in between. Every device shares ONE read of the
+ * account. Resolves `true` when the account was read, `false` when skipped.
  */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
-  }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
+export function createPoller() {
+  let lastRead;
+  const tolerance = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
+  return async function pollDevice(gladys, config) {
+    const now = Date.now();
+    if (lastRead !== undefined && now - lastRead < config.poll_frequency * 1000 - tolerance) {
+      return false;
+    }
+    await refreshContracts(gladys, config);
+    lastRead = now;
+    return true;
   };
 }
