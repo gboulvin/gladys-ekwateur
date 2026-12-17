@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
 ### Added
 
 - First version of the ekWateur integration, created from the Gladys JavaScript template.
@@ -29,4 +31,5 @@ the notes of the version's GitHub Release.
 
 - Manifest: the `email` and `api_url` configuration fields use the `string` type (`text` is not accepted by the store).
 
-[Unreleased]: https://github.com/gboulvin/gladys-ekwateur/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-ekwateur/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-ekwateur/releases/tag/v1.1.0
