@@ -33,7 +33,7 @@
     },
     {
       "key": "email",
-      "type": "text",
+      "type": "string",
       "label": {
         "en": "E-mail",
         "fr": "E-mail",
@@ -73,7 +73,7 @@
     },
     {
       "key": "api_url",
-      "type": "text",
+      "type": "string",
       "label": {
         "en": "API address",
         "fr": "Adresse de l'API",
