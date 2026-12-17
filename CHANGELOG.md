@@ -25,4 +25,8 @@ the notes of the version's GitHub Release.
 
 - The SDK is already at its latest version (0.16.1): no upgrade needed.
 
+### Fixed
+
+- Manifest: the `email` and `api_url` configuration fields use the `string` type (`text` is not accepted by the store).
+
 [Unreleased]: https://github.com/gboulvin/gladys-ekwateur/commits/main
