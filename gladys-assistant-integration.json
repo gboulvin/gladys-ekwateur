@@ -8,8 +8,8 @@
     "de": "Verbrauch und Preise Ihres Energieversorgers ekWateur",
     "es": "Consumo y precios de su proveedor de energía ekWateur"
   },
-  "version": "1.1.0",
-  "docker_image": "ghcr.io/gboulvin/gladys-ekwateur:1.1.0",
+  "version": "1.1.1",
+  "docker_image": "ghcr.io/gboulvin/gladys-ekwateur:1.1.1",
   "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-ekwateur/main/cover.png",
   "categories": ["energy"],
